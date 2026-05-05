@@ -1,0 +1,98 @@
+const express = require('express');
+const bodyParser = require('body-parser');
+const { v4: uuidv4 } = require('uuid');
+const app = express();
+const port = 3000;
+
+// Middleware
+app.use(bodyParser.json());
+app.use(bodyParser.urlencoded({ extended: true }));
+
+// Mock external services (replace with actual APIs or models)
+const mockTransformerModel = {
+  generateText: async (prompt) => {
+    // Simulate transformer-based text generation
+    return `Generated response for prompt: ${prompt}`;
+  }
+};
+
+const mockSpeechToText = async (audioData) => {
+  // Simulate speech-to-text (e.g., Google Cloud Speech-to-Text)
+  return `Transcribed text from audio: ${audioData}`;
+};
+
+const mockTextToSpeech = async (text) => {
+  // Simulate text-to-speech (e.g., Google Cloud Text-to-Speech)
+  return `Audio generated for text: ${text}`;
+};
+
+// Validation middleware
+const validateRequest = (req, res, next) => {
+  const { prompt, audioData, text } = req.body;
+  if (req.path.includes('text-generation') && !prompt) {
+    return res.status(400).json({ error: 'Prompt is required for text generation' });
+  }
+  if (req.path.includes('speech-to-text') && !audioData) {
+    return res.status(400).json({ error: 'Audio data is required for speech-to-text' });
+  }
+  if (req.path.includes('text-to-speech') && !text) {
+    return res.status(400).json({ error: 'Text is required for text-to-speech' });
+  }
+  next();
+};
+
+// Endpoints
+// Text Generation Endpoint
+app.post('/api/text-generation', validateRequest, async (req, res) => {
+  try {
+    const { prompt } = req.body;
+    const response = await mockTransformerModel.generateText(prompt);
+    res.json({
+      requestId: uuidv4(),
+      generatedText: response,
+      timestamp: new Date().toISOString()
+    });
+  } catch (error) {
+    res.status(500).json({ error: 'Text generation failed', details: error.message });
+  }
+});
+
+// Speech-to-Text Endpoint
+app.post('/api/speech-to-text', validateRequest, async (req, res) => {
+  try {
+    const { audioData } = req.body;
+    const transcribedText = await mockSpeechToText(audioData);
+    res.json({
+      requestId: uuidv4(),
+      transcribedText,
+      timestamp: new Date().toISOString()
+    });
+  } catch (error) {
+    res.status(500).json({ error: 'Speech-to-text conversion failed', details: error.message });
+  }
+});
+
+// Text-to-Speech Endpoint
+app.post('/api/text-to-speech', validateRequest, async (req, res) => {
+  try {
+    const { text } = req.body;
+    const audioOutput = await mockTextToSpeech(text);
+    res.json({
+      requestId: uuidv4(),
+      audioOutput,
+      timestamp: new Date().toISOString()
+    });
+  } catch (error) {
+    res.status(500).json({ error: 'Text-to-speech conversion failed', details: error.message });
+  }
+});
+
+// Health Check Endpoint
+app.get('/api/health', (req, res) => {
+  res.json({ status: 'OK', message: 'TAVIS API is running' });
+});
+
+// Start Server
+app.listen(port, () => {
+  console.log(`TAVIS API running on http://localhost:${port}`);
+});
